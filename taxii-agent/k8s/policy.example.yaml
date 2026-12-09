@@ -1,0 +1,58 @@
+# TAXII Agent sharing policy. Copy, edit, and load as ConfigMap
+# "taxii-agent-policy" (key policy.yaml). Changes apply within about a minute,
+# without restarting the agent.
+#
+# For each field of a vulnerability present in BOTH maps:
+#   decision_value = risk_score * sensitivity + necessity
+# and the first threshold whose (min, max] contains risk_score decides:
+#   decision_value <= include    -> field shared as-is
+#   decision_value <= anonymize  -> field replaced by a keyed hash
+#   otherwise                    -> field shared as-is (default, unchanged)
+# risk_score = (score * severity_weight) / (10 * age_in_years)
+#
+# Values below are the ones the original agent 1 used.
+
+sensitivity_map:
+  fixedVersion: 1
+  installedVersion: 3
+  lastModifiedDate: 1
+  links: 2
+  primaryLink: 2
+  publishedDate: 2
+  resource: 1
+  score: 2
+  severity: 3
+  target: 1
+  title: 3
+
+necessity_map:
+  fixedVersion: 1
+  installedVersion: 3
+  lastModifiedDate: 2
+  links: 1
+  primaryLink: 2
+  publishedDate: 3
+  resource: 3
+  score: 2
+  severity: 3
+  target: 1
+  title: 3
+
+decision_thresholds:      # max: null means no upper bound
+  - {min: 2.4,  max: null, include: 8, anonymize: 12}
+  - {min: 1.5,  max: 2.4,  include: 7, anonymize: 11}
+  - {min: 0.7,  max: 1.5,  include: 5, anonymize: 8}
+  - {min: 0.3,  max: 0.7,  include: 4, anonymize: 6}
+  - {min: 0.01, max: 0.3,  include: 3, anonymize: 4}
+
+severity_weights:
+  CRITICAL: 3
+  HIGH: 2
+  MEDIUM: 1
+  LOW: 0.5
+default_severity_weight: 0.5   # any other severity, e.g. UNKNOWN
+
+subscriptions:
+  # API roots (agent names) to pull CTI from. ["*"] = every cti-agent-* root
+  # except this agent's own. [] = pull nothing.
+  publishers: ["*"]

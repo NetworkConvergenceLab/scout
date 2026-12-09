@@ -1,0 +1,27 @@
+# Real configuration and secrets never go into git.
+# Templates (*.example*) are committed; filled-in copies live in local/ folders.
+**/local/
+**/local-*/
+.env
+.env.*
+vulnerability-operator/clusters/*.env
+!vulnerability-operator/clusters/cluster.example.env
+*.pem
+*.key
+*.token
+tokens.conf
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+
+# Local tool folders
+.claude/

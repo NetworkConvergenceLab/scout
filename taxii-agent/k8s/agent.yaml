@@ -1,0 +1,131 @@
+# Generic TAXII Agent manifests. Identical for every cluster.
+# Nothing cluster-specific lives here: the agent derives its own name
+# (cti-agent-<kube-system uid>) and reads everything else from:
+#   ConfigMap taxii-agent-config   TAXII_SERVER_URL and tunables
+#   ConfigMap taxii-agent-policy   policy.yaml (maps, thresholds, subscriptions)
+#   Secret    taxii-agent-credentials   TAXII_USERNAME, TAXII_PASSWORD, MONGODB_URI, ANONYMISATION_KEY
+#   Secret    taxii-agent-auth-json     taxii-agent-auth.json (client tokens)
+# scripts/deploy_agent.sh creates these and replaces __IMAGE__.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cti-agent
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: taxii-agent
+  namespace: cti-agent
+---
+# Lets the agent read the kube-system namespace object (only that one) to get
+# the cluster ID. Nothing else.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: taxii-agent-cluster-id
+rules:
+- apiGroups: [""]
+  resources: ["namespaces"]
+  resourceNames: ["kube-system"]
+  verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: taxii-agent-cluster-id
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: taxii-agent-cluster-id
+subjects:
+- kind: ServiceAccount
+  name: taxii-agent
+  namespace: cti-agent
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: taxii-agent
+  namespace: cti-agent
+  labels:
+    app: taxii-agent
+spec:
+  replicas: 1   # one agent per cluster
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: taxii-agent
+  template:
+    metadata:
+      labels:
+        app: taxii-agent
+    spec:
+      serviceAccountName: taxii-agent
+      # Don't inject <SERVICE>_PORT=tcp://... variables; the agent doesn't use them.
+      enableServiceLinks: false
+      containers:
+      - name: taxii-agent
+        image: __IMAGE__
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8080
+        envFrom:
+        - configMapRef:
+            name: taxii-agent-config
+        - secretRef:
+            name: taxii-agent-credentials
+        env:
+        - name: POLICY_FILE
+          value: /etc/taxii-agent/policy/policy.yaml
+        - name: CLIENT_TOKENS_FILE
+          value: /etc/taxii-agent/auth/taxii-agent-auth.json
+        volumeMounts:
+        # Whole directories, not subPath, so ConfigMap/Secret updates reach the pod.
+        - name: policy
+          mountPath: /etc/taxii-agent/policy
+          readOnly: true
+        - name: auth
+          mountPath: /etc/taxii-agent/auth
+          readOnly: true
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+      volumes:
+      - name: policy
+        configMap:
+          name: taxii-agent-policy
+      - name: auth
+        secret:
+          secretName: taxii-agent-auth-json
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: taxii-agent
+  namespace: cti-agent
+  labels:
+    app: taxii-agent
+spec:
+  type: NodePort
+  selector:
+    app: taxii-agent
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+    # Same port the Vulnerability Operator's AGENT_URL already uses.
+    nodePort: 32233

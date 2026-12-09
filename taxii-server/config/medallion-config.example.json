@@ -1,0 +1,13 @@
+{
+  "backend": {
+    "module": "medallion.backends.mongodb_backend",
+    "module_class": "MongoBackend",
+    "uri": "mongodb://<admin user>:<admin password>@mongodb-service:27017/?authSource=admin"
+  },
+  "users": {
+    "<taxii user>": "<taxii password>"
+  },
+  "taxii": {
+    "max_page_size": 100
+  }
+}

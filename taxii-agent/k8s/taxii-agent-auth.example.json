@@ -1,0 +1,3 @@
+{
+  "valid_client_tokens": ["<token the Vulnerability Operator sends as X-Access-Token>"]
+}
