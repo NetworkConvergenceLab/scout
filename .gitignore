@@ -22,6 +22,3 @@ venv/
 .DS_Store
 .idea/
 .vscode/
-
-# Local tool folders
-.claude/
